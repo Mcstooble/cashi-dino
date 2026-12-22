@@ -61,7 +61,7 @@
   ];
   const GAME_URL = 'https://dino.getcashi.com/'; // the live game, whichever copy the message is shared from
   const shareText = s => [
-    'تطبيقات كاشي شغالة بدون تنشيط لمستخدمين زين.',
+    'تطبيقات كاشي شغالة بدون تنشيط لمستخدمين زين وإم تي إن.',
     '', `جبت ${s} في ديناصور كاشي، اتحداك تغلبني 😏`, GAME_URL,
     '', `نزل التطبيق: ${LINKS.app}`,
     '', 'كيف اشحن كاشي:', `بنكك: ${LINKS.bankak}`,
@@ -243,7 +243,7 @@
   const PICKUP_AT = 3, PARK_X = 66 * TILE_W / 496, PARK_W = 331 * TILE_W / 496, PARK_H = 121 * TILE_W / 496;
 
   // ready: grey offline look. reveal: colour sweeps in. playing. over.
-  let state = 'ready', revealStart = 0, overAt = 0, buttons = [], topupOpen = false, channelsOpen = false, plane = null, nextPlaneAt = 3, zain = null, nextZainAt = 0, zainMark = null;
+  let state = 'ready', revealStart = 0, overAt = 0, buttons = [], topupOpen = false, channelsOpen = false, plane = null, nextPlaneAt = 3, zain = null, nextZainAt = 0, zainMark = null, mtnMark = null, nextLogo = Math.random() < 0.5 ? 'zain' : 'mtn'; // a coin toss picks who goes first, so short games see both
   let speed, distance, score, obstacles, nextGap, streetX, roadX, dino, time = 0, dust, puffs, jumpAt = -9;
   let coins, coinCount, pops, runTime;
 
@@ -281,6 +281,7 @@
     if (state === 'ready') {
       state = 'reveal'; revealStart = time; nextPlaneAt = time + REVEAL_TIME + 1.5; nextZainAt = time + REVEAL_TIME + 4;
       if (!zainMark) zainMark = img('zain_mark.png'); // small, and only fetched once the game has started
+      if (!mtnMark) mtnMark = img('mtn_mark.png');
       return;
     }
     if (state === 'over') {
@@ -373,9 +374,13 @@
       plane.x -= plane.v * dt;
       if (plane.x < -PLANE_W - BANNER_ROOM) { plane = null; nextPlaneAt = time + 6 + Math.random() * 10; }
     }
-    // The Zain logo floats across the sky when the plane is away, drifting with the buildings
-    // and never taking more than 6 seconds to cross
-    if (!zain && !plane && time > nextZainAt && zainMark && ready(zainMark)) zain = { x: viewW + 10, y: 26 + Math.random() * 24 };
+    // The Zain and MTN logos take turns floating across the sky when the plane is away,
+    // drifting with the buildings and never taking more than 6 seconds to cross
+    const logoMark = nextLogo === 'mtn' ? mtnMark : zainMark;
+    if (!zain && !plane && time > nextZainAt && logoMark && ready(logoMark)) {
+      zain = { x: viewW + 10, y: 26 + Math.random() * 24, kind: nextLogo };
+      nextLogo = nextLogo === 'zain' ? 'mtn' : 'zain';   // swap as soon as one appears, so the next one is always the other
+    }
     if (zain) {
       zain.x -= Math.max(move * 0.25, (viewW + 20 + ZAIN_W) / 6 * dt);
       if (zain.x < -ZAIN_W - 10) { zain = null; nextZainAt = time + 8 + Math.random() * 10; }
@@ -497,11 +502,16 @@
     textMid('كاشي', x + 62, y + 21.5, 8, PURPLE); // in the yellow above the purple stripe
   }
 
-  // Zain logo as a rounded purple diamond with depth and a soft shine, painted once at 4x like the plane.
-  // The white Zain mark is cut from the logo Zain supplied.
+  // Zain and MTN logos as rounded diamonds with depth and a soft shine, painted once at 4x like the plane.
+  // Zain is purple with the white mark cut from the logo Zain supplied; MTN is yellow with its black oval.
   const ZAIN_W = 60, ZAIN_DEPTH = 4, ZAIN_K = 4;
-  let zainImg = null;
-  function paintZain() {
+  const LOGO_LOOK = {
+    zain: { side: '#56215a', top: '#a556a3', bottom: '#73306f' },
+    mtn:  { side: '#b88a00', top: '#ffd83d', bottom: '#f2bd00' },
+  };
+  const logoImgs = {};
+  function paintZain(kind) {
+    const look = LOGO_LOOK[kind], mark = kind === 'mtn' ? mtnMark : zainMark;
     const c = document.createElement('canvas');
     c.width = (ZAIN_W + 2) * ZAIN_K; c.height = (ZAIN_W + ZAIN_DEPTH + 2) * ZAIN_K;
     const g = c.getContext('2d');
@@ -517,23 +527,23 @@
       g.closePath();
     };
     g.lineJoin = 'round'; g.lineWidth = 1.3; g.strokeStyle = LINE;
-    diamond(ZAIN_DEPTH); g.fillStyle = '#56215a'; g.fill(); g.stroke();      // the side, for depth
+    diamond(ZAIN_DEPTH); g.fillStyle = look.side; g.fill(); g.stroke();      // the side, for depth
     diamond(0);
     const grad = g.createLinearGradient(0, 0, ZAIN_W, ZAIN_W);
-    grad.addColorStop(0, '#a556a3'); grad.addColorStop(1, '#73306f');
+    grad.addColorStop(0, look.top); grad.addColorStop(1, look.bottom);
     g.fillStyle = grad; g.fill();
     g.save(); g.clip();                                                       // shine on the upper left
     g.fillStyle = 'rgba(255,255,255,0.18)';
     g.beginPath(); g.ellipse(h * 0.7, h * 0.55, h * 0.75, h * 0.38, -Math.PI / 4, 0, Math.PI * 2); g.fill();
     g.restore();
     diamond(0); g.stroke();
-    const mw = 42, mh = mw * zainMark.naturalHeight / zainMark.naturalWidth;
+    const mw = 42, mh = mw * mark.naturalHeight / mark.naturalWidth;
     g.imageSmoothingQuality = 'high';
-    g.drawImage(zainMark, h - mw / 2, h - mh / 2, mw, mh);
+    g.drawImage(mark, h - mw / 2, h - mh / 2, mw, mh);
     return c;
   }
   function drawZain(z) {
-    if (!zainImg) zainImg = paintZain();
+    const zainImg = logoImgs[z.kind] || (logoImgs[z.kind] = paintZain(z.kind));
     drawSized(zainImg, z.x - 1, z.y - 1 + Math.sin(time * 1.6) * 3, ZAIN_W + 2, ZAIN_W + ZAIN_DEPTH + 2);
   }
 
@@ -785,16 +795,16 @@
     });
     drawDino(art.dinoGrey);
     text(scoreText(), hudX, 14, 12, 'left', MONO_INK, null);
-    // Start box: the Zain message and the start prompt together, still in black and white
+    // Start box: the Zain and MTN message and the start prompt together, still in black and white
     // The message is the only colour on the grey screen: purple, with DATA FREE on a yellow band
     if (state === 'ready' || state === 'reveal') { // the colour wipes the box away with everything else
       const w = Math.min(viewW - 32, 300), x = (viewW - w) / 2, top = 54, h = 104;
       ctx.fillStyle = '#ffffff';
       ctx.beginPath(); ctx.roundRect(x, top, w, h, 12); ctx.fill();
       ctx.lineWidth = 3; ctx.strokeStyle = PURPLE; ctx.stroke();
-      const s = fit(['تطبيقات كاشي شغالة بدون تنشيط', 'لمستخدمين زين'], 13, w - 24);
+      const s = fit(['تطبيقات كاشي شغالة بدون تنشيط', 'لمستخدمين زين وإم تي إن'], 13, w - 24);
       rtlLine([['تطبيقات كاشي شغالة'], ['بدون تنشيط', true]], viewW / 2, top + 14, s);
-      text('لمستخدمين زين', viewW / 2, top + 42, s, 'center', PURPLE, null);
+      text('لمستخدمين زين وإم تي إن', viewW / 2, top + 42, s, 'center', PURPLE, null);
       if (Math.floor(time * 2) % 2 === 0) text('اضغط عشان نبدأ', viewW / 2, top + 74, 11, 'center', MONO_INK, null);
     }
   }
@@ -861,8 +871,8 @@
       } else {
         text('خسرت', viewW / 2, top + 10, 16, 'center');
         text('النقاط: ' + score, viewW / 2, top + 38, 12, 'center');
-        // The Zain message again, with the DATA FREE words on a yellow band like the start box
-        const msg = [['تطبيقات كاشي شغالة'], ['بدون تنشيط', true], ['لمستخدمين زين']];
+        // The Zain and MTN message again, with the DATA FREE words on a yellow band like the start box
+        const msg = [['تطبيقات كاشي شغالة'], ['بدون تنشيط', true], ['لمستخدمين زين وإم تي إن']];
         rtlLine(msg, viewW / 2, top + 62, fit([msg.map(m => m[0]).join(' ')], 10, w - 24));
         // Main button on the right, as Arabic reads; the copy button to its left
         const share = 'شارك واتحدى أصحابك';
