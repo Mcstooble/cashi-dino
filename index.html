@@ -50,7 +50,7 @@
     ocash: 'https://youtube.com/shorts/VMH-85NfBmA'
   };
   const shareText = s => [
-    'Cashi apps are DATA FREE for Zain users.',
+    'Cashi apps are DATA FREE for Zain and MTN users.',
     '', `I got ${s} on the Cashi dino. Bet you can't beat me 😏`, location.href.split(/[?#]/)[0],
     '', `Get the app: ${LINKS.app}`,
     '', 'How to top up Cashi:', `Bankak: ${LINKS.bankak}`,
@@ -232,7 +232,7 @@
   const PICKUP_AT = 3, PARK_X = 66 * TILE_W / 496, PARK_W = 331 * TILE_W / 496, PARK_H = 121 * TILE_W / 496;
 
   // ready: grey offline look. reveal: colour sweeps in. playing. over.
-  let state = 'ready', revealStart = 0, overAt = 0, buttons = [], topupOpen = false, plane = null, nextPlaneAt = 3, zain = null, nextZainAt = 0, zainMark = null, mtnMark = null, nextLogo = 'zain';
+  let state = 'ready', revealStart = 0, overAt = 0, buttons = [], topupOpen = false, plane = null, nextPlaneAt = 3, zain = null, nextZainAt = 0, zainMark = null, mtnMark = null, nextLogo = Math.random() < 0.5 ? 'zain' : 'mtn'; // a coin toss picks who goes first, so short games see both
   let speed, distance, score, obstacles, nextGap, streetX, roadX, dino, time = 0, dust, puffs, jumpAt = -9;
   let coins, coinCount, pops, runTime;
 
@@ -366,13 +366,13 @@
     // The Zain and MTN logos take turns floating across the sky when the plane is away,
     // drifting with the buildings and never taking more than 6 seconds to cross
     const logoMark = nextLogo === 'mtn' ? mtnMark : zainMark;
-    if (!zain && !plane && time > nextZainAt && logoMark && ready(logoMark)) zain = { x: viewW + 10, y: 26 + Math.random() * 24, kind: nextLogo };
+    if (!zain && !plane && time > nextZainAt && logoMark && ready(logoMark)) {
+      zain = { x: viewW + 10, y: 26 + Math.random() * 24, kind: nextLogo };
+      nextLogo = nextLogo === 'zain' ? 'mtn' : 'zain';   // swap as soon as one appears, so the next one is always the other
+    }
     if (zain) {
       zain.x -= Math.max(move * 0.25, (viewW + 20 + ZAIN_W) / 6 * dt);
-      if (zain.x < -ZAIN_W - 10) {
-        nextLogo = zain.kind === 'zain' ? 'mtn' : 'zain';
-        zain = null; nextZainAt = time + 8 + Math.random() * 10;
-      }
+      if (zain.x < -ZAIN_W - 10) { zain = null; nextZainAt = time + 8 + Math.random() * 10; }
     }
 
     dino.vy += GRAVITY * dt;
@@ -761,21 +761,21 @@
     });
     drawDino(art.dinoGrey);
     text(scoreText(), hudX, 14, 12, 'left', MONO_INK, null);
-    // Start box: the Zain message and the start prompt together, still in black and white
+    // Start box: the Zain and MTN message and the start prompt together, still in black and white
     // The message is the only colour on the grey screen: purple, with DATA FREE on a yellow band
     if (state === 'ready' || state === 'reveal') { // the colour wipes the box away with everything else
       const w = Math.min(viewW - 32, 300), x = (viewW - w) / 2, top = 54, h = 104;
       ctx.fillStyle = '#ffffff';
       ctx.beginPath(); ctx.roundRect(x, top, w, h, 12); ctx.fill();
       ctx.lineWidth = 3; ctx.strokeStyle = PURPLE; ctx.stroke();
-      const s = fit(['Cashi apps are DATA FREE', 'for Zain users'], 13, w - 24);
+      const s = fit(['Cashi apps are DATA FREE', 'for Zain and MTN users'], 13, w - 24);
       ctx.font = font(s);
       const a = 'Cashi apps are ', b = 'DATA FREE', aw = ctx.measureText(a).width, bw = ctx.measureText(b).width;
       const lx = (viewW - aw - bw) / 2, ly = top + 16;
       highlight(b, lx + aw, ly, s);
       text(a, lx, ly, s, 'left', PURPLE, null);
       text(b, lx + aw, ly, s, 'left', PURPLE, null);
-      text('for Zain users', viewW / 2, top + 44, s, 'center', PURPLE, null);
+      text('for Zain and MTN users', viewW / 2, top + 44, s, 'center', PURPLE, null);
       if (Math.floor(time * 2) % 2 === 0) text('TAP TO START', viewW / 2, top + 76, 11, 'center', MONO_INK, null);
     }
   }
@@ -834,10 +834,10 @@
       } else {
         text('GAME OVER', viewW / 2, top + 16, 16, 'center');
         text('SCORE: ' + score, viewW / 2, top + 42, 12, 'center');
-        // The Zain message again, with DATA FREE on a yellow band like the start box
-        const s = fit(['Cashi apps are DATA FREE for Zain users'], 10, w - 24);
+        // The Zain and MTN message again, with DATA FREE on a yellow band like the start box
+        const s = fit(['Cashi apps are DATA FREE for Zain and MTN users'], 10, w - 24);
         ctx.font = font(s);
-        const a = 'Cashi apps are ', b = 'DATA FREE', c = ' for Zain users';
+        const a = 'Cashi apps are ', b = 'DATA FREE', c = ' for Zain and MTN users';
         const aw = ctx.measureText(a).width, dw = ctx.measureText(b).width, cw = ctx.measureText(c).width;
         const lx = (viewW - aw - dw - cw) / 2, ly = top + 66;
         highlight(b, lx + aw, ly, s);
