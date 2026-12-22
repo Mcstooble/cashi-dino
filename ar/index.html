@@ -243,7 +243,7 @@
   const PICKUP_AT = 3, PARK_X = 66 * TILE_W / 496, PARK_W = 331 * TILE_W / 496, PARK_H = 121 * TILE_W / 496;
 
   // ready: grey offline look. reveal: colour sweeps in. playing. over.
-  let state = 'ready', revealStart = 0, overAt = 0, buttons = [], topupOpen = false, channelsOpen = false, plane = null, nextPlaneAt = 3, zain = null, nextZainAt = 0, zainMark = null, mtnMark = null, nextLogo = Math.random() < 0.5 ? 'zain' : 'mtn'; // a coin toss picks who goes first, so short games see both
+  let state = 'ready', revealStart = 0, overAt = 0, buttons = [], topupOpen = false, channelsOpen = false, plane = null, nextPlaneAt = 3, zain = null, nextZainAt = 0, zainMark = null, mtnMark = null;
   let speed, distance, score, obstacles, nextGap, streetX, roadX, dino, time = 0, dust, puffs, jumpAt = -9;
   let coins, coinCount, pops, runTime;
 
@@ -374,16 +374,12 @@
       plane.x -= plane.v * dt;
       if (plane.x < -PLANE_W - BANNER_ROOM) { plane = null; nextPlaneAt = time + 6 + Math.random() * 10; }
     }
-    // The Zain and MTN logos take turns floating across the sky when the plane is away,
+    // The Zain and MTN logos float across the sky together, side by side, when the plane is away,
     // drifting with the buildings and never taking more than 6 seconds to cross
-    const logoMark = nextLogo === 'mtn' ? mtnMark : zainMark;
-    if (!zain && !plane && time > nextZainAt && logoMark && ready(logoMark)) {
-      zain = { x: viewW + 10, y: 26 + Math.random() * 24, kind: nextLogo };
-      nextLogo = nextLogo === 'zain' ? 'mtn' : 'zain';   // swap as soon as one appears, so the next one is always the other
-    }
+    if (!zain && !plane && time > nextZainAt && zainMark && ready(zainMark) && mtnMark && ready(mtnMark)) zain = { x: viewW + 10, y: 26 + Math.random() * 24 };
     if (zain) {
-      zain.x -= Math.max(move * 0.25, (viewW + 20 + ZAIN_W) / 6 * dt);
-      if (zain.x < -ZAIN_W - 10) { zain = null; nextZainAt = time + 8 + Math.random() * 10; }
+      zain.x -= Math.max(move * 0.25, (viewW + 20 + LOGOS_W) / 6 * dt);
+      if (zain.x < -LOGOS_W - 10) { zain = null; nextZainAt = time + 8 + Math.random() * 10; }
     }
 
     dino.vy += GRAVITY * dt;
@@ -504,7 +500,7 @@
 
   // Zain and MTN logos as rounded diamonds with depth and a soft shine, painted once at 4x like the plane.
   // Zain is purple with the white mark cut from the logo Zain supplied; MTN is yellow with its black oval.
-  const ZAIN_W = 60, ZAIN_DEPTH = 4, ZAIN_K = 4;
+  const ZAIN_W = 60, ZAIN_DEPTH = 4, ZAIN_K = 4, LOGO_GAP = 14, LOGOS_W = ZAIN_W * 2 + LOGO_GAP;
   const LOGO_LOOK = {
     zain: { side: '#56215a', top: '#a556a3', bottom: '#73306f' },
     mtn:  { side: '#b88a00', top: '#ffd83d', bottom: '#f2bd00' },
@@ -543,8 +539,10 @@
     return c;
   }
   function drawZain(z) {
-    const zainImg = logoImgs[z.kind] || (logoImgs[z.kind] = paintZain(z.kind));
-    drawSized(zainImg, z.x - 1, z.y - 1 + Math.sin(time * 1.6) * 3, ZAIN_W + 2, ZAIN_W + ZAIN_DEPTH + 2);
+    ['zain', 'mtn'].forEach((kind, i) => {                // Zain first, MTN beside it, bobbing slightly out of step
+      const logo = logoImgs[kind] || (logoImgs[kind] = paintZain(kind));
+      drawSized(logo, z.x - 1 + i * (ZAIN_W + LOGO_GAP), z.y - 1 + Math.sin(time * 1.6 + i * 1.2) * 3, ZAIN_W + 2, ZAIN_W + ZAIN_DEPTH + 2);
+    });
   }
 
   function drawStreet() {
