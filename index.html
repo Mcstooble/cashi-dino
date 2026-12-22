@@ -232,7 +232,7 @@
   const PICKUP_AT = 3, PARK_X = 66 * TILE_W / 496, PARK_W = 331 * TILE_W / 496, PARK_H = 121 * TILE_W / 496;
 
   // ready: grey offline look. reveal: colour sweeps in. playing. over.
-  let state = 'ready', revealStart = 0, overAt = 0, buttons = [], topupOpen = false, plane = null, nextPlaneAt = 3, zain = null, nextZainAt = 0, zainMark = null;
+  let state = 'ready', revealStart = 0, overAt = 0, buttons = [], topupOpen = false, plane = null, nextPlaneAt = 3, zain = null, nextZainAt = 0, zainMark = null, mtnMark = null, nextLogo = 'zain';
   let speed, distance, score, obstacles, nextGap, streetX, roadX, dino, time = 0, dust, puffs, jumpAt = -9;
   let coins, coinCount, pops, runTime;
 
@@ -270,6 +270,7 @@
     if (state === 'ready') {
       state = 'reveal'; revealStart = time; nextPlaneAt = time + REVEAL_TIME + 1.5; nextZainAt = time + REVEAL_TIME + 4;
       if (!zainMark) zainMark = img('zain_mark.png'); // small, and only fetched once the game has started
+      if (!mtnMark) mtnMark = img('mtn_mark.png');
       return;
     }
     if (state === 'over') {
@@ -362,12 +363,16 @@
       plane.x -= plane.v * dt;
       if (plane.x < -PLANE_W - BANNER_ROOM) { plane = null; nextPlaneAt = time + 6 + Math.random() * 10; }
     }
-    // The Zain logo floats across the sky when the plane is away, drifting with the buildings
-    // and never taking more than 6 seconds to cross
-    if (!zain && !plane && time > nextZainAt && zainMark && ready(zainMark)) zain = { x: viewW + 10, y: 26 + Math.random() * 24 };
+    // The Zain and MTN logos take turns floating across the sky when the plane is away,
+    // drifting with the buildings and never taking more than 6 seconds to cross
+    const logoMark = nextLogo === 'mtn' ? mtnMark : zainMark;
+    if (!zain && !plane && time > nextZainAt && logoMark && ready(logoMark)) zain = { x: viewW + 10, y: 26 + Math.random() * 24, kind: nextLogo };
     if (zain) {
       zain.x -= Math.max(move * 0.25, (viewW + 20 + ZAIN_W) / 6 * dt);
-      if (zain.x < -ZAIN_W - 10) { zain = null; nextZainAt = time + 8 + Math.random() * 10; }
+      if (zain.x < -ZAIN_W - 10) {
+        nextLogo = zain.kind === 'zain' ? 'mtn' : 'zain';
+        zain = null; nextZainAt = time + 8 + Math.random() * 10;
+      }
     }
 
     dino.vy += GRAVITY * dt;
@@ -485,11 +490,16 @@
     text('Cashi', x + 62, y + 14, 10, 'center', PURPLE, null);
   }
 
-  // Zain logo as a rounded purple diamond with depth and a soft shine, painted once at 4x like the plane.
-  // The white Zain mark is cut from the logo Zain supplied.
+  // Zain and MTN logos as rounded diamonds with depth and a soft shine, painted once at 4x like the plane.
+  // Zain is purple with the white mark cut from the logo Zain supplied; MTN is yellow with its black oval.
   const ZAIN_W = 60, ZAIN_DEPTH = 4, ZAIN_K = 4;
-  let zainImg = null;
-  function paintZain() {
+  const LOGO_LOOK = {
+    zain: { side: '#56215a', top: '#a556a3', bottom: '#73306f' },
+    mtn:  { side: '#b88a00', top: '#ffd83d', bottom: '#f2bd00' },
+  };
+  const logoImgs = {};
+  function paintZain(kind) {
+    const look = LOGO_LOOK[kind], mark = kind === 'mtn' ? mtnMark : zainMark;
     const c = document.createElement('canvas');
     c.width = (ZAIN_W + 2) * ZAIN_K; c.height = (ZAIN_W + ZAIN_DEPTH + 2) * ZAIN_K;
     const g = c.getContext('2d');
@@ -505,23 +515,23 @@
       g.closePath();
     };
     g.lineJoin = 'round'; g.lineWidth = 1.3; g.strokeStyle = LINE;
-    diamond(ZAIN_DEPTH); g.fillStyle = '#56215a'; g.fill(); g.stroke();      // the side, for depth
+    diamond(ZAIN_DEPTH); g.fillStyle = look.side; g.fill(); g.stroke();      // the side, for depth
     diamond(0);
     const grad = g.createLinearGradient(0, 0, ZAIN_W, ZAIN_W);
-    grad.addColorStop(0, '#a556a3'); grad.addColorStop(1, '#73306f');
+    grad.addColorStop(0, look.top); grad.addColorStop(1, look.bottom);
     g.fillStyle = grad; g.fill();
     g.save(); g.clip();                                                       // shine on the upper left
     g.fillStyle = 'rgba(255,255,255,0.18)';
     g.beginPath(); g.ellipse(h * 0.7, h * 0.55, h * 0.75, h * 0.38, -Math.PI / 4, 0, Math.PI * 2); g.fill();
     g.restore();
     diamond(0); g.stroke();
-    const mw = 42, mh = mw * zainMark.naturalHeight / zainMark.naturalWidth;
+    const mw = 42, mh = mw * mark.naturalHeight / mark.naturalWidth;
     g.imageSmoothingQuality = 'high';
-    g.drawImage(zainMark, h - mw / 2, h - mh / 2, mw, mh);
+    g.drawImage(mark, h - mw / 2, h - mh / 2, mw, mh);
     return c;
   }
   function drawZain(z) {
-    if (!zainImg) zainImg = paintZain();
+    const zainImg = logoImgs[z.kind] || (logoImgs[z.kind] = paintZain(z.kind));
     drawSized(zainImg, z.x - 1, z.y - 1 + Math.sin(time * 1.6) * 3, ZAIN_W + 2, ZAIN_W + ZAIN_DEPTH + 2);
   }
 
